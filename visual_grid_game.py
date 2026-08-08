@@ -1,7 +1,9 @@
 # visual_grid_game.py
 import random
 import tkinter as tk
+import os
 
+from PIL import Image, ImageTk
 
 class VisualGridHuntGame:
     """A flexible Pacman-style grid environment with support for configurable opponents and larger scales."""
@@ -128,109 +130,343 @@ class VisualGridHuntGame:
 
 
 class GridGameGUI:
-    """Tkinter wrapper that dynamically scales cell sizes to keep larger grids on screen."""
+    """Tkinter GUI for the scalable multi-agent grid hunt game."""
 
-    def __init__(self, root, width=10, height=10, num_food=12, num_opponents=2, walls=None):
+    def __init__(
+        self,
+        root,
+        width=10,
+        height=10,
+        num_food=12,
+        num_opponents=2,
+        walls=None
+    ):
         self.root = root
         self.root.title("IT3012 - Scalable Multi-Agent Grid Hunt")
 
-        self.env = VisualGridHuntGame(width=width, height=height, num_food=num_food, num_opponents=num_opponents,
-                                      custom_walls=walls)
 
-        # Dynamically calculate cell size so the total canvas fits nicely within a 600x600 window ceiling
+        # CREATE GAME ENVIRONMENT
+        self.env = VisualGridHuntGame(
+            width=width,
+            height=height,
+            num_food=num_food,
+            num_opponents=num_opponents,
+            custom_walls=walls
+        )
+
+       
+        # CALCULATE CELL SIZE
         max_canvas_dim = 600
-        self.cell_size = max(20, min(max_canvas_dim // self.env.width, max_canvas_dim // self.env.height))
 
+        self.cell_size = max(
+            20,
+            min(
+                max_canvas_dim // self.env.width,
+                max_canvas_dim // self.env.height
+            )
+        )
+
+
+        # FIND ASSETS FOLDER
+        # Get the folder where visual_grid_game.py is located
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+
+        # Path to assets folder
+        assests_dir = os.path.join(base_dir, "assests")
+
+        # -------------------------------------------------
+        # LOAD PNG IMAGES
+        # -------------------------------------------------
+
+        self.agent_image = ImageTk.PhotoImage(
+            Image.open(
+                os.path.join(assests_dir, "agent.png")
+            ).resize(
+                (
+                    int(self.cell_size * 0.7),
+                    int(self.cell_size * 0.7)
+                )
+            )
+        )
+
+        self.opponent_image = ImageTk.PhotoImage(
+            Image.open(
+                os.path.join(assests_dir, "opponent.png")
+            ).resize(
+                (
+                    int(self.cell_size * 0.7),
+                    int(self.cell_size * 0.7)
+                )
+            )
+        )
+
+        self.toxic_image = ImageTk.PhotoImage(
+            Image.open(
+                os.path.join(assests_dir, "toxic_trap.png")
+            ).resize(
+                (
+                    int(self.cell_size * 0.6),
+                    int(self.cell_size * 0.6)
+                )
+            )
+        )
+
+        self.fruit_image = ImageTk.PhotoImage(
+            Image.open(
+                os.path.join(assests_dir, "fruit.png")
+            ).resize(
+                (
+                    int(self.cell_size * 0.6),
+                    int(self.cell_size * 0.6)
+                )
+            )
+        )
+
+  
+        # CREATE CANVAS
         canvas_w = self.env.width * self.cell_size
         canvas_h = self.env.height * self.cell_size
 
-        self.canvas = tk.Canvas(root, width=canvas_w, height=canvas_h, bg="white")
+        self.canvas = tk.Canvas(
+            root,
+            width=canvas_w,
+            height=canvas_h,
+            bg="white"
+        )
+
         self.canvas.pack()
 
-        self.label = tk.Label(root, text="Score: 0 | Steps: 0", font=("Arial", 14))
+        # SCORE LABEL
+        self.label = tk.Label(
+            root,
+            text="Score: 0 | Steps: 0",
+            font=("Segoe UI", 14)
+        )
+
         self.label.pack(pady=10)
 
-        self.btn = tk.Button(root, text="Start Simulation", command=self.run_loop, font=("Arial", 12), bg="#000066",
-                             fg="white")
+        # START BUTTON
+        
+        self.btn = tk.Button(
+            root,
+            text="Start Simulation",
+            command=self.run_loop,
+            font=("Segoe UI", 12),
+            bg="#5C4E6F",
+            fg="white"
+        )
+
         self.btn.pack(pady=5)
 
+        # Draw initial board
         self.draw_grid()
 
+
+    # DRAW GAME BOARD
+
     def draw_grid(self):
+        """Draw the grid, walls, food, toxic traps, opponents and agent."""
+
+        # Clear previous drawing
         self.canvas.delete("all")
 
+     
+        # DRAW GRID AND WALLS
         for x in range(self.env.width):
+
             for y in range(self.env.height):
+
                 x1 = x * self.cell_size
-                y1 = (self.env.height - 1 - y) * self.cell_size
+
+                y1 = (
+                    self.env.height - 1 - y
+                ) * self.cell_size
+
                 x2 = x1 + self.cell_size
                 y2 = y1 + self.cell_size
 
-                color = "#f1f5f9" if (x, y) not in self.env.walls else "#64748b"
-                self.canvas.create_rectangle(x1, y1, x2, y2, fill=color, outline="#cbd5e1")
+                # Normal cell or wall
+                if (x, y) in self.env.walls:
+                    color = "#455A64"
+                else:
+                    color = "#F3E5F5"
 
-                # Only draw text if cell is large enough
-                if self.cell_size >= 40 and (x, y) in self.env.walls:
-                    self.canvas.create_text(x1 + self.cell_size / 2, y1 + self.cell_size / 2, text="W", fill="white",
-                                            font=("Arial", 8, "bold"))
+                self.canvas.create_rectangle(
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    fill=color,
+                    outline="#E1BEE7"
+                )
 
+                # Display W on walls if cell is large enough
+                if (
+                    self.cell_size >= 40
+                    and (x, y) in self.env.walls
+                ):
+                    self.canvas.create_text(
+                        x1 + self.cell_size / 2,
+                        y1 + self.cell_size / 2,
+                        text="W",
+                        fill="white",
+                        font=("Arial", 8, "bold")
+                    )
+
+
+        # DRAW FOOD
         for fx, fy in self.env.food_positions:
-            offset = self.cell_size * 0.25
-            x1 = fx * self.cell_size + offset
-            y1 = (self.env.height - 1 - fy) * self.cell_size + offset
-            self.canvas.create_oval(x1, y1, x1 + self.cell_size * 0.5, y1 + self.cell_size * 0.5, fill="#f59e0b",
-                                    outline="#d97706")
 
-        # Lab 1 - Step 2.3: Draw toxic traps
-        for tx, ty in self.env.toxic_traps:
-            offset = self.cell_size * 0.25
-            x1 = tx * self.cell_size + offset
-            y1 = (self.env.height - 1 - ty) * self.cell_size + offset
-
-            self.canvas.create_rectangle(
-                x1,
-                y1,
-                x1 + self.cell_size * 0.5,
-                y1 + self.cell_size * 0.5,
-                fill="purple",
-                outline="black"
+            x = (
+                fx * self.cell_size
+                + self.cell_size / 2
             )
-            
+
+            y = (
+                (self.env.height - 1 - fy)
+                * self.cell_size
+                + self.cell_size / 2
+            )
+
+            self.canvas.create_image(
+                x,
+                y,
+                image=self.fruit_image
+            )
+
+       
+        # DRAW TOXIC TRAPS
+        for tx, ty in self.env.toxic_traps:
+
+            x = (
+                tx * self.cell_size
+                + self.cell_size / 2
+            )
+
+            y = (
+                (self.env.height - 1 - ty)
+                * self.cell_size
+                + self.cell_size / 2
+            )
+
+            self.canvas.create_image(
+                x,
+                y,
+                image=self.toxic_image
+            )
+
+
+        # DRAW OPPONENTS
         for ox, oy in self.env.opponents:
-            offset = self.cell_size * 0.2
-            x1 = ox * self.cell_size + offset
-            y1 = (self.env.height - 1 - oy) * self.cell_size + offset
-            self.canvas.create_rectangle(x1, y1, x1 + self.cell_size * 0.6, y1 + self.cell_size * 0.6, fill="#990000",
-                                         outline="#7a0000")
 
+            x = (
+                ox * self.cell_size
+                + self.cell_size / 2
+            )
+
+            y = (
+                (self.env.height - 1 - oy)
+                * self.cell_size
+                + self.cell_size / 2
+            )
+
+            self.canvas.create_image(
+                x,
+                y,
+                image=self.opponent_image
+            )
+
+
+        # DRAW AGENT
         ax, ay = self.env.agent_pos
-        offset = self.cell_size * 0.15
-        x1 = ax * self.cell_size + offset
-        y1 = (self.env.height - 1 - ay) * self.cell_size + offset
-        self.canvas.create_oval(x1, y1, x1 + self.cell_size * 0.7, y1 + self.cell_size * 0.7, fill="#000066",
-                                outline="#1e3a8a")
 
+        x = (
+            ax * self.cell_size
+            + self.cell_size / 2
+        )
+
+        y = (
+            (self.env.height - 1 - ay)
+            * self.cell_size
+            + self.cell_size / 2
+        )
+
+        self.canvas.create_image(
+            x,
+            y,
+            image=self.agent_image
+        )
+
+    # RUN GAME
     def run_loop(self):
+        """Run the game simulation."""
+
+        # Disable button while game is running
         self.btn.config(state="disabled")
 
         def step():
+
+            # Continue while game is not finished
             if not self.env.is_done():
-                action = random.choice(['Up', 'Down', 'Left', 'Right'])
+
+                # Random movement for the agent
+                action = random.choice(
+                    [
+                        "Up",
+                        "Down",
+                        "Left",
+                        "Right"
+                    ]
+                )
+
+                # Execute action
                 self.env.execute_action(action)
 
+                # Redraw the board
                 self.draw_grid()
-                self.label.config(text=f"Score: {self.env.score} | Steps: {self.env.steps} | Action: {action}")
+
+                # Update information
+                self.label.config(
+                    text=(
+                        f"Score: {self.env.score} | "
+                        f"Steps: {self.env.steps} | "
+                        f"Action: {action}"
+                    )
+                )
+
+                # Run next step after 250 milliseconds
                 self.root.after(250, step)
+
             else:
-                end_text = f"Collision! Game Over! Final Score: {self.env.score}" if self.env.collision else f"Finished! Final Score: {self.env.score}"
+
+                # Game ended because of collision
+                if self.env.collision:
+
+                    end_text = (
+                        f"Collision! Game Over! "
+                        f"Final Score: {self.env.score}"
+                    )
+
+                # Game ended normally
+                else:
+
+                    end_text = (
+                        f"Finished! "
+                        f"Final Score: {self.env.score}"
+                    )
+
                 self.label.config(text=end_text)
+
+                # Enable button again
                 self.btn.config(state="normal")
 
+        # Start first step
         step()
 
 
+# MAIN PROGRAM
 if __name__ == "__main__":
     root = tk.Tk()
     # Try a larger grid size like 12x12 with 15 food and 3 opponents!
-    app = GridGameGUI(root, width=12, height=12, num_food=15, num_opponents=1)
+    app = GridGameGUI(root, width=12, height=12, num_food=15, num_opponents=3)
     root.mainloop()
