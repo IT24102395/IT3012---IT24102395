@@ -12,7 +12,8 @@ class VisualGridHuntGame:
         self.width = width
         self.height = height
         self.agent_pos = [0, 0]  # Starting position (x, y)
-
+        self.direction = 'Up' # Lab 2 - Step 1.1
+        
         if custom_walls is not None:
             self.walls = set(custom_walls)
         else:
@@ -63,21 +64,41 @@ class VisualGridHuntGame:
         self.collision = False
 
     def get_percept(self) -> dict:
+        # Lab 2 - Step 1.1: Setting the Trap (Partial Observability)
+        x, y = self.agent_pos
+        ahead_pos = [x, y]
+    
+        if self.direction == 'Up':
+            ahead_pos[1] = min(self.height - 1, y + 1)
+        elif self.direction == 'Down':
+            ahead_pos[1] = max(0, y - 1)
+        elif self.direction == 'Left':
+            ahead_pos[0] = max(0, x - 1)
+        elif self.direction == 'Right':
+            ahead_pos[0] = min(self.width - 1, x + 1)
+    
+        ahead_tuple = tuple(ahead_pos)
+
         return {
-            'agent_pos': list(self.agent_pos),
-            'opponent_positions': [list(op) for op in self.opponents],
-            'smells_food': tuple(self.agent_pos) in self.food_positions,
-            'smells_toxin': tuple(self.agent_pos) in self.toxic_traps, #Lab 1 - Step 2.2: Add smells_toxin
-            'hit_wall': tuple(self.agent_pos) in self.walls,
+            #'agent_pos': list(self.agent_pos),
+            #'opponent_positions': [list(op) for op in self.opponents],
+            'wall_ahead': ahead_tuple in self.walls,
+            'food_ahead': ahead_tuple in self.food_positions,
+            'toxin_ahead': ahead_tuple in self.toxic_traps,
+            'food_here': tuple(self.agent_pos) in self.food_positions,
+            'toxin_here': tuple(self.agent_pos) in self.toxic_traps, #Lab 1 - Step 2.2: Add smells_toxin
+            #'hit_wall': tuple(self.agent_pos) in self.walls,
             'collision': self.collision,
             'score': self.score,
-            'remaining_food': len(self.food_positions),
-            'smells_toxin': tuple(self.agent_pos) in self.toxic_traps
+            'remaining_food': len(self.food_positions)
         }
 
     def execute_action(self, action: str):
         self.steps += 1
         new_pos = list(self.agent_pos)
+
+        if action in ['Up', 'Down', 'Left', 'Right']:
+            self.direction = action
 
         if action == 'Up':
             new_pos[1] = min(self.height - 1, new_pos[1] + 1)
@@ -129,6 +150,90 @@ class VisualGridHuntGame:
         return len(self.food_positions) == 0 or self.steps >= 60 or self.collision
 
 
+# Lab 2 - Step 1.2: The Simple Reflex Agent (Implementation & Failure)
+class SimpleReflexAgent:
+    """A simple reflex agent that acts purely on current percepts using IF-THEN rules."""
+
+    def sense_and_act(self, percept: dict) -> str:
+        # IF food is here THEN stay
+        if percept.get('food_here'):
+            return 'Stay'
+
+        # IF wall is ahead THEN turn left
+        elif percept.get('wall_ahead'):
+            return 'Left'
+
+        # ELSE move forward
+        else:
+            return 'Up'
+
+
+# Lab 2 - Step 1.3: The Model-Based Agent
+class ModelBasedAgent:
+    """A model-based agent that uses internal memory to avoid repeated states."""
+
+    def __init__(self):
+        self.visited_cells = set()
+        self.position = (0, 0)
+        self.last_action = None
+
+    def sense_and_act(self, percept: dict) -> str:
+
+        # Remember the current estimated position
+        self.visited_cells.add(self.position)
+
+        # IF food is here THEN stay
+        if percept.get('food_here'):
+            action = 'Stay'
+
+        # IF wall is ahead, try a different direction
+        elif percept.get('wall_ahead'):
+            action = 'Right'
+
+        # If moving Up would take us to a visited cell,
+        # choose another direction
+        else:
+            next_position = (
+                self.position[0],
+                self.position[1] + 1
+            )
+
+            if next_position in self.visited_cells:
+                action = 'Right'
+            else:
+                action = 'Up'
+
+        # Update internal position estimate
+        if action == 'Up':
+            self.position = (
+                self.position[0],
+                self.position[1] + 1
+            )
+
+        elif action == 'Down':
+            self.position = (
+                self.position[0],
+                self.position[1] - 1
+            )
+
+        elif action == 'Left':
+            self.position = (
+                self.position[0] - 1,
+                self.position[1]
+            )
+
+        elif action == 'Right':
+            self.position = (
+                self.position[0] + 1,
+                self.position[1]
+            )
+
+        # Remember the last action
+        self.last_action = action
+
+        return action
+    
+    
 class GridGameGUI:
     """Tkinter GUI for the scalable multi-agent grid hunt game."""
 
@@ -154,6 +259,9 @@ class GridGameGUI:
             custom_walls=walls
         )
 
+        #self.agent = SimpleReflexAgent() # Lab 2 - Step 1.2
+
+        self.agent = ModelBasedAgent()  # Lab 2 - Step 1.3
        
         # CALCULATE CELL SIZE
         max_canvas_dim = 600
@@ -167,17 +275,12 @@ class GridGameGUI:
         )
 
 
-        # FIND ASSETS FOLDER
-        # Get the folder where visual_grid_game.py is located
         base_dir = os.path.dirname(os.path.abspath(__file__))
 
-        # Path to assets folder
+        # Path to assests folder
         assests_dir = os.path.join(base_dir, "assests")
 
-        # -------------------------------------------------
         # LOAD PNG IMAGES
-        # -------------------------------------------------
-
         self.agent_image = ImageTk.PhotoImage(
             Image.open(
                 os.path.join(assests_dir, "agent.png")
@@ -410,14 +513,18 @@ class GridGameGUI:
             if not self.env.is_done():
 
                 # Random movement for the agent
-                action = random.choice(
-                    [
-                        "Up",
-                        "Down",
-                        "Left",
-                        "Right"
-                    ]
-                )
+                #action = random.choice(
+                #    [
+                #        "Up",
+                #        "Down",
+                #        "Left",
+                #        "Right"
+                #    ]
+                #)
+
+                # Lab 2 - Step 1.3: The Model-Based Agent
+                percept = self.env.get_percept()
+                action = self.agent.sense_and_act(percept)
 
                 # Execute action
                 self.env.execute_action(action)
