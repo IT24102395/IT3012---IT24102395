@@ -80,7 +80,7 @@ class VisualGridHuntGame:
         ahead_tuple = tuple(ahead_pos)
 
         return {
-            #'agent_pos': list(self.agent_pos),
+            'agent_pos': list(self.agent_pos),
             #'opponent_positions': [list(op) for op in self.opponents],
             'wall_ahead': ahead_tuple in self.walls,
             'food_ahead': ahead_tuple in self.food_positions,
@@ -170,65 +170,99 @@ class SimpleReflexAgent:
 
 # Lab 2 - Step 1.3: The Model-Based Agent
 class ModelBasedAgent:
-    """A model-based agent that uses internal memory to avoid repeated states."""
+    """A model-based agent that uses memory of visited cells."""
 
     def __init__(self):
+        # Internal memory
         self.visited_cells = set()
-        self.position = (0, 0)
+
+        # Remember the last action
         self.last_action = None
 
-    def sense_and_act(self, percept: dict) -> str:
+    def sense_and_act(self, percept: dict, walls: set) -> str:
 
-        # Remember the current estimated position
-        self.visited_cells.add(self.position)
+        # 1. UPDATE INTERNAL STATE
+
+        # Get the current position from the percept
+        current_position = tuple(percept['agent_pos'])
+
+        # Remember the current cell
+        self.visited_cells.add(current_position)
+
+        # 2. CHECK MEMORY
+
+        x, y = current_position
+
+        # Cell to the left
+        left_cell = (x - 1, y)
+
+        # Check whether left cell was already visited
+        left_is_visited = left_cell in self.visited_cells
+
+        # 3. IF-THEN RULES
 
         # IF food is here THEN stay
         if percept.get('food_here'):
             action = 'Stay'
 
-        # IF wall is ahead, try a different direction
-        elif percept.get('wall_ahead'):
-            action = 'Right'
-
-        # If moving Up would take us to a visited cell,
-        # choose another direction
         else:
-            next_position = (
-                self.position[0],
-                self.position[1] + 1
-            )
+            # Possible movements
+            possible_moves = {
+                'Up': (x, y + 1),
+                'Down': (x, y - 1),
+                'Left': (x - 1, y),
+                'Right': (x + 1, y)
+            }
 
-            if next_position in self.visited_cells:
-                action = 'Right'
+            # Find cells that have NOT been visited
+            unvisited_moves = []
+
+            for move, position in possible_moves.items():
+
+                # Check whether position is inside the grid
+                inside_grid = (
+                    0 <= position[0] < 12 and
+                    0 <= position[1] < 12
+                )
+
+                # Check whether position is not a wall
+                not_wall = position not in walls
+
+                # Check whether position was not visited
+                not_visited = position not in self.visited_cells
+
+                if inside_grid and not_wall and not_visited:
+                    unvisited_moves.append(move)
+
+            # If there are unvisited cells,
+            # randomly choose one
+            if unvisited_moves:
+                action = random.choice(unvisited_moves)
+
+            # If all neighbouring cells were visited,
+            # choose a random valid movement
             else:
-                action = 'Up'
+                valid_moves = []
 
-        # Update internal position estimate
-        if action == 'Up':
-            self.position = (
-                self.position[0],
-                self.position[1] + 1
-            )
+                for move, position in possible_moves.items():
 
-        elif action == 'Down':
-            self.position = (
-                self.position[0],
-                self.position[1] - 1
-            )
+                    inside_grid = (
+                        0 <= position[0] < 12 and
+                        0 <= position[1] < 12
+                    )
 
-        elif action == 'Left':
-            self.position = (
-                self.position[0] - 1,
-                self.position[1]
-            )
+                    not_wall = position not in walls
 
-        elif action == 'Right':
-            self.position = (
-                self.position[0] + 1,
-                self.position[1]
-            )
+                    if inside_grid and not_wall:
+                        valid_moves.append(move)
 
-        # Remember the last action
+                if valid_moves:
+                    action = random.choice(valid_moves)
+                else:
+                    action = 'Stay'
+
+        # 4. REMEMBER LAST ACTION
+        
         self.last_action = action
 
         return action
@@ -524,7 +558,7 @@ class GridGameGUI:
 
                 # Lab 2 - Step 1.3: The Model-Based Agent
                 percept = self.env.get_percept()
-                action = self.agent.sense_and_act(percept)
+                action = self.agent.sense_and_act(percept, self.env.walls)
 
                 # Execute action
                 self.env.execute_action(action)
