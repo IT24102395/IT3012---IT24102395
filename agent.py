@@ -18,7 +18,7 @@ class GreedyGridAgent:
 class SearchAgent:
     """An agent that uses classical search algorithms (BFS, DFS, UCS) to find paths to food."""
 
-    def __init__(self, search_type='bfs'):
+    def __init__(self, search_type='BFS'):
         self.active_algo = search_type  # Lab 03 - Step 1.3
         self.plan = []                  # Lab 03 - Step 1.3
 
