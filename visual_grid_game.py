@@ -3,6 +3,7 @@ import random
 import tkinter as tk
 import os
 
+from agent import SearchAgent
 from PIL import Image, ImageTk
 
 class VisualGridHuntGame:
@@ -90,7 +91,11 @@ class VisualGridHuntGame:
             #'hit_wall': tuple(self.agent_pos) in self.walls,
             'collision': self.collision,
             'score': self.score,
-            'remaining_food': len(self.food_positions)
+            'remaining_food': len(self.food_positions),
+            # Lab 03 - Step 1.1: Exposing the World Model
+            'grid_size': (self.width, self.height),
+            'walls': list(self.walls),
+            'all_food': list(self.food_positions)
         }
 
     def execute_action(self, action: str):
@@ -295,8 +300,10 @@ class GridGameGUI:
 
         #self.agent = SimpleReflexAgent() # Lab 2 - Step 1.2
 
-        self.agent = ModelBasedAgent()  # Lab 2 - Step 1.3
-       
+        #self.agent = ModelBasedAgent()  # Lab 2 - Step 1.3
+        
+        self.agent = SearchAgent(search_type='bfs')  # Lab 03 - Step 1.3
+
         # CALCULATE CELL SIZE
         max_canvas_dim = 600
 
@@ -558,7 +565,8 @@ class GridGameGUI:
 
                 # Lab 2 - Step 1.3: The Model-Based Agent
                 percept = self.env.get_percept()
-                action = self.agent.sense_and_act(percept, self.env.walls)
+                #action = self.agent.sense_and_act(percept, self.env.walls)
+                action = self.agent.sense_and_act(percept)
 
                 # Execute action
                 self.env.execute_action(action)
