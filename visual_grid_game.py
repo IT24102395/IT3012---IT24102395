@@ -566,6 +566,8 @@ class GridGameGUI:
                 # Lab 2 - Step 1.3: The Model-Based Agent
                 percept = self.env.get_percept()
                 #action = self.agent.sense_and_act(percept, self.env.walls)
+
+                # Lab 03 - Step 1.3: The Search Agent
                 action = self.agent.sense_and_act(percept)
 
                 # Execute action
