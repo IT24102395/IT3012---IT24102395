@@ -2,6 +2,7 @@
 from collections import deque
 import heapq
 import random
+import math
 
 class GreedyGridAgent:
     """A simple agent that tries to move around systematically to clear the grid."""
@@ -109,6 +110,55 @@ class SearchAgent:
 
         return []
 
+    # Lab 04 - Step 1.2: Implement A* Search with heuristic selection
+    def astar_search(self, start, goal_positions, grid_size, walls, heuristic_type='manhattan'):
+        """A* Search using a Priority Queue (heapq) ordered by f(n) = g(n) + h(n)."""
+        
+        # Helper function to select the correct heuristic calculation
+        def calculate_heuristic(pos, goal):
+            if heuristic_type.lower() == 'euclidean':
+                return self.euclidean_distance(pos, goal)
+            else:
+                return self.manhattan_distance(pos, goal)
+
+        # Assuming single goal for simplicity (or picking the first from goal_positions)
+        goal = list(goal_positions)[0] if isinstance(goal_positions, set) else goal_positions
+
+        # Initialize g_cost for the start node
+        g_cost = 0
+        h_cost = calculate_heuristic(start, goal)
+        f_cost = g_cost + h_cost
+
+        # Frontier stores tuples of: (f_cost, g_cost, current_state, path_of_actions)
+        frontier = [(f_cost, g_cost, start, [])]
+        reached_states = set()
+
+        while frontier:
+            # Pop the node with the lowest f_cost
+            f, g, current_state, actions = heapq.heappop(frontier)
+
+            # Check if we have reached the goal
+            if current_state in goal_positions:
+                return actions
+
+            # Skip if already expanded/reached with a better cost
+            if current_state in reached_states:
+                continue
+
+            reached_states.add(current_state)
+
+            # Node expansion: check adjacent cells via get_successors
+            for next_state, action, step_cost in self.get_successors(current_state, grid_size, walls):
+                if next_state not in reached_states:
+                    g_new = g + step_cost
+                    h_new = calculate_heuristic(next_state, goal)
+                    f_new = g_new + h_new
+
+                    # Push the new tuple to the priority queue
+                    heapq.heappush(frontier, (f_new, g_new, next_state, actions + [action]))
+
+        return []
+
     def sense_and_act(self, percept: dict) -> str:
         """Forms a complete plan if empty, then executes it step-by-step."""
         start = tuple(percept['agent_pos'])
@@ -132,9 +182,33 @@ class SearchAgent:
                 self.plan = self.dfs_search(start, goal_set, grid_size, walls)
             elif algo == 'UCS':
                 self.plan = self.ucs_search(start, goal_set, grid_size, walls)
-
+            elif algo in ['ASTAR', 'A*']: # Lab 04 - Step 1.3: Implement A* Search
+                self.plan = self.astar_search(start, goal_set, grid_size, walls, heuristic_type='manhattan')
         # Return the first action from self.plan
         if self.plan:
             return self.plan.pop(0)
         
         return 'Stay'
+
+    # Lab 04 - Step 1.1: Implement Manhattan distance heuristic
+    def manhattan_distance(self, pos, goal):
+        """Calculates the Manhattan distance h(n) = |x_1 - x_2| + |y_1 - y_2|."""
+        return abs(pos[0] - goal[0]) + abs(pos[1] - goal[1])
+
+    # Lab 04 - Step 1.1: Implement Euclidean distance heuristic
+    def euclidean_distance(self, pos, goal):
+        """Calculates the straight-line Euclidean distance h(n) = sqrt((x_1 - x_2)^2 + (y_1 - y_2)^2)."""
+        return math.sqrt((pos[0] - goal[0]) ** 2 + (pos[1] - goal[1]) ** 2)
+
+# Lab 04 - Step 1.1: Testing Checkpoint for Heuristics
+if __name__ == "__main__":
+    agent = SearchAgent()
+    
+    start = (0, 0)
+    goal = (3, 4)
+    
+    mh_dist = agent.manhattan_distance(start, goal)
+    eu_dist = agent.euclidean_distance(start, goal)
+    
+    print(f"Manhattan Distance: {mh_dist}") 
+    print(f"Euclidean Distance: {eu_dist}") 

@@ -302,7 +302,9 @@ class GridGameGUI:
 
         #self.agent = ModelBasedAgent()  # Lab 2 - Step 1.3
         
-        self.agent = SearchAgent(search_type='bfs')  # Lab 03 - Step 1.3
+        #self.agent = SearchAgent(search_type='BFS')  # Lab 03 - Step 1.3
+
+        self.agent = SearchAgent(search_type='A*')  # Lab 04 - Step 1.3
 
         # CALCULATE CELL SIZE
         max_canvas_dim = 600
